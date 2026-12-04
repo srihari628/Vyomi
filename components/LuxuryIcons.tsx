@@ -114,6 +114,17 @@ function cardArtFor(tierUpper: string): string {
   return '/img/cards/card-regular.webp';
 }
 
+/**
+ * Font size (in % of card width) that keeps the whole name on one line:
+ * the longer the name, the smaller the text. The name box is ~86% of the card
+ * width and an upper-case semibold letter is ~0.63em wide incl. tracking.
+ * Below the minimum size the name wraps instead of being cut off.
+ */
+function cardNameFontCqw(len: number): number {
+  const fit = 86 / (Math.max(len, 1) * 0.66);
+  return Math.max(2.2, Math.min(5.6, fit));
+}
+
 export function VipMembershipCard({
   clientName,
   packageName,
@@ -138,9 +149,12 @@ export function VipMembershipCard({
       <Image src={cardArtFor(tier)} alt={`Vyomi ${tier} membership card`} fill unoptimized priority className="object-cover select-none" />
 
       {/* Member name (or "V CLUB MEMBER" until a name is typed) */}
-      <div className="absolute left-[5.8%] right-[8%] top-[40%]">
+      <div className="absolute left-[5.8%] right-[8%] top-[39%]">
         <span className="block text-[2.4cqw] font-medium tracking-[0.3em] text-white/80">MEMBER</span>
-        <span className="block mt-[1.2cqw] text-[5.6cqw] leading-none font-semibold tracking-[0.04em] truncate [text-shadow:0_2px_8px_rgba(0,0,0,0.35)]">
+        <span
+          className="block mt-[1.1cqw] font-semibold leading-[1.15] tracking-[0.03em] whitespace-normal break-words [overflow-wrap:anywhere] [text-shadow:0_2px_8px_rgba(0,0,0,0.35)]"
+          style={{ fontSize: `${cardNameFontCqw(hasName ? typed.length : 13)}cqw` }}
+        >
           {hasName ? (
             typed.toUpperCase()
           ) : (

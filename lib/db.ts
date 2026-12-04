@@ -26,6 +26,7 @@ export interface Package {
   slug: string;
   durationDays: number;
   pricePaise: number;
+  originalPricePaise?: number | null;
   joiningFeePaise: number;
   benefits: string[];
   isActive: boolean;
@@ -103,6 +104,9 @@ export interface Payment {
   failureReason: string | null;
   refundedPaise: number;
   paidAt: string | null;
+  whatsappReceiptSent?: boolean;
+  whatsappMessageId?: string | null;
+  whatsappSentAt?: string | null;
   createdAt: string;
 }
 
@@ -154,7 +158,8 @@ function getInitialData(): DatabaseSchema {
       name: 'Regular Membership',
       slug: 'regular',
       durationDays: 365,
-      pricePaise: 3000000, // ₹30,000
+      pricePaise: 3500000, // ₹35,000
+      originalPricePaise: 4500000, // ₹45,000
       joiningFeePaise: 0,
       benefits: [
         '1 Year Full Gym Access',
@@ -172,7 +177,8 @@ function getInitialData(): DatabaseSchema {
       name: 'VIP Membership',
       slug: 'vip',
       durationDays: 365,
-      pricePaise: 5500000, // ₹55,000
+      pricePaise: 6000000, // ₹60,000
+      originalPricePaise: 7500000, // ₹75,000
       joiningFeePaise: 0,
       benefits: [
         '1 Year Full Gym Access',
@@ -193,12 +199,12 @@ function getInitialData(): DatabaseSchema {
       slug: 'vvip',
       durationDays: 365,
       pricePaise: 7500000, // ₹75,000
+      originalPricePaise: 10000000, // ₹1,00,000
       joiningFeePaise: 0,
       benefits: [
         '1 Year Full Gym Access',
         'Unlimited Recovery & Wellness Suite',
-        'Zumba & Group Fitness Unlimited',
-        'Official HYROX Training Zone Access',
+        'HYROX & Zumba Group Classes (Limited)',
         'Hydrotherapy Cold Plunge & Cedar Sauna',
         'VIP Locker & Welcome Kit',
       ],
@@ -579,6 +585,29 @@ class Database {
   findClientByPhone(phone: string): Client | undefined {
     const clean = phone.replace(/\D/g, '');
     return this.data.clients.find((c) => c.phone.replace(/\D/g, '') === clean);
+  }
+
+  hasActiveRegistrationForPhone(phone: string): boolean {
+    const existing = this.findClientByPhone(phone);
+    if (!existing) return false;
+    return this.data.registrations.some(
+      (r) => r.clientId === existing.id && r.status !== 'CANCELLED'
+    );
+  }
+
+  findClientByEmail(email: string): Client | undefined {
+    const clean = email.trim().toLowerCase();
+    if (!clean) return undefined;
+    return this.data.clients.find((c) => (c.email || '').trim().toLowerCase() === clean);
+  }
+
+  hasActiveRegistrationForEmail(email: string): boolean {
+    const clean = email.trim().toLowerCase();
+    if (!clean) return false;
+    const matches = this.data.clients.filter((c) => (c.email || '').trim().toLowerCase() === clean);
+    if (matches.length === 0) return false;
+    const ids = new Set(matches.map((c) => c.id));
+    return this.data.registrations.some((r) => ids.has(r.clientId) && r.status !== 'CANCELLED');
   }
 
   findClientById(id: string): Client | undefined {
@@ -1013,6 +1042,29 @@ class Database {
       pageSize,
       totalPages: Math.ceil(total / pageSize),
     };
+  }
+
+  hasWhatsAppReceiptSent(registrationRef: string): { sent: boolean; messageId: string | null } {
+    const reg = this.data.registrations.find((r) => r.reference === registrationRef || r.id === registrationRef);
+    if (!reg) return { sent: false, messageId: null };
+    const payment = this.data.payments.find((p) => p.registrationId === reg.id);
+    if (!payment) return { sent: false, messageId: null };
+    return {
+      sent: Boolean(payment.whatsappReceiptSent || payment.whatsappMessageId),
+      messageId: payment.whatsappMessageId || null,
+    };
+  }
+
+  markWhatsAppReceiptSent(registrationRef: string, messageId: string): void {
+    const reg = this.data.registrations.find((r) => r.reference === registrationRef || r.id === registrationRef);
+    if (!reg) return;
+    const payment = this.data.payments.find((p) => p.registrationId === reg.id);
+    if (payment) {
+      payment.whatsappReceiptSent = true;
+      payment.whatsappMessageId = messageId;
+      payment.whatsappSentAt = new Date().toISOString();
+      this.persist();
+    }
   }
 
   // ----------------- QUERY PAYMENTS -----------------
